@@ -1,0 +1,14 @@
+type madeinheaven_audio_device dev_type
+allow ksu madeinheaven_audio_device chr_file *
+allow audioserver madeinheaven_audio_device chr_file { open read getattr ioctl }
+allowxperm audioserver madeinheaven_audio_device chr_file ioctl 0x4350-0x4351
+allow system_server madeinheaven_audio_device chr_file { open read getattr ioctl }
+allowxperm system_server madeinheaven_audio_device chr_file ioctl 0x4360-0x4362
+type madeinheaven_ui_exec file_type
+allow madeinheaven_ui_exec labeledfs filesystem associate
+allow madeinheaven_ui_exec tmpfs filesystem associate
+type_transition kernel madeinheaven_ui_exec process ksu
+allow kernel ksu process transition
+allow kernel ksu process2 nosuid_transition
+allow ksu madeinheaven_ui_exec file { entrypoint read open getattr execute map }
+allow kernel madeinheaven_ui_exec file { read open getattr execute map }
