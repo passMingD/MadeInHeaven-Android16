@@ -24,34 +24,41 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install build-tools
+      - name: Locate or install Android build-tools
         run: |
-          yes | sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0' > /dev/null
+          set -e
+          SDK=/usr/local/lib/android/sdk
+          if [ ! -d "$SDK/platforms/android-34" ]; then
+            SM=$(ls "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)
+            echo "sdkmanager=$SM"
+            if [ -n "$SM" ]; then
+              yes | "$SM" --sdk_root="$SDK" --install 'platforms;android-34' 'build-tools;34.0.0' > /dev/null
+            fi
+          fi
+          ls "$SDK/platforms/android-34/android.jar" "$SDK/build-tools/34.0.0/aapt2" > /dev/null
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "BT=$SDK/build-tools/34.0.0" >> "$GITHUB_ENV"
+          echo "AJ=$SDK/platforms/android-34/android.jar" >> "$GITHUB_ENV"
 
       - name: Build APK (aapt2 + javac + d8 + apksigner)
         run: |
           set -euo pipefail
-          BT=$ANDROID_HOME/build-tools/34.0.0
-          AJ=$ANDROID_HOME/platforms/android-34/android.jar
-          mkdir -p build/res build/classes build/dex build/apk
-          $BT/aapt2 compile --dir app/src/main/res -o build/res.zip
-          $BT/aapt2 link -I "$AJ" --manifest app/src/main/AndroidManifest.xml \
+          mkdir -p build/classes build/dex build/apk
+          "$BT/aapt2" compile --dir app/src/main/res -o build/res.zip
+          "$BT/aapt2" link -I "$AJ" --manifest app/src/main/AndroidManifest.xml \
               -o build/unsigned.apk build/res.zip \
               -A app/src/main/assets
           unzip -q build/unsigned.apk -d build/apk
           javac -source 8 -target 8 -nowarn -bootclasspath "$AJ" \
               -d build/classes $(find app/src/main/java -name '*.java')
-          $BT/d8 --min-api 26 --lib "$AJ" --output build/dex $(find build/classes -name '*.class')
+          "$BT/d8" --min-api 26 --lib "$AJ" --output build/dex $(find build/classes -name '*.class')
           cp build/dex/classes.dex build/apk/
           (cd build/apk && zip -qr ../unsigned2.apk .)
           keytool -genkeypair -keystore build/keystore.jks -alias mih -keyalg RSA -keysize 2048 \
               -validity 10000 -storepass mih123456 -keypass mih123456 \
               -dname "CN=MadeInHeaven" > /dev/null 2>&1
-          $BT/zipalign -f 4 build/unsigned2.apk build/aligned.apk
-          $BT/apksigner sign --ks build/keystore.jks --ks-pass pass:mih123456 \
+          "$BT/zipalign" -f 4 build/unsigned2.apk build/aligned.apk
+          "$BT/apksigner" sign --ks build/keystore.jks --ks-pass pass:mih123456 \
               --key-pass pass:mih123456 --out MadeInHeaven-Control.apk build/aligned.apk
           ls -la MadeInHeaven-Control.apk
 
