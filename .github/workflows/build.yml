@@ -49,7 +49,7 @@ jobs:
               -o build/unsigned.apk build/res.zip \
               -A app/src/main/assets
           unzip -q build/unsigned.apk -d build/apk
-          javac -source 8 -target 8 -nowarn -bootclasspath "$AJ" \
+          javac -source 8 -target 8 -nowarn -Xlint:-options -classpath "$AJ" \
               -d build/classes $(find app/src/main/java -name '*.java')
           "$BT/d8" --min-api 26 --lib "$AJ" --output build/dex $(find build/classes -name '*.class')
           cp build/dex/classes.dex build/apk/
